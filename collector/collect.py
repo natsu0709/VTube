@@ -227,6 +227,9 @@ def fetch_videos(ids, videos, channels):
                 typ = "archive"
             else:
                 typ = "video"
+            if re.search(r"切り抜き|切抜き|【切り抜|clip", sn.get("title", ""), re.I):
+                videos.pop(it["id"], None)
+                continue
             text = sn.get("title", "") + " " + " ".join(sn.get("tags", [])[:15])
             th = sn.get("thumbnails", {})
             videos[it["id"]] = {
