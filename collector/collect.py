@@ -29,7 +29,12 @@ CFG = {
     "keep_days": 28,
     # チャンネル情報（登録者数など）を更新する間隔
     "channel_refresh_hours": 24,
+    # 日本のVTuberだけにする（チャンネル名・概要欄にひらがな/カタカナがある、または国がJP）
+    "japan_only": True,
+    # ショート動画を外す（3分以下の通常動画、または #shorts 付き）
+    "exclude_shorts": True,
 }
+KANA = re.compile(r"[\u3040-\u30ff]")
 VTUBER_WORDS = re.compile(r"vtuber|ブイチューバー|バーチャルyoutuber|バーチャルライバー|新人v|個人勢v|vライバー", re.I)
 EXCLUDE_WORDS = re.compile(r"切り抜き|切抜き|clips?\b|まとめ|ファンチャンネル|非公式|翻訳|反応集|ニュース", re.I)
 GENRES = {
@@ -127,6 +132,10 @@ def guess_genres(text):
     return [g for g, rx in GENRES.items() if rx.search(text)] or ["その他"]
 
 
+def is_japanese(title, desc, country):
+    return country == "JP" or bool(KANA.search(title + desc))
+
+
 def is_vtuber(title, desc):
     text = title + "\n" + desc
     return bool(VTUBER_WORDS.search(text)) and not EXCLUDE_WORDS.search(title)
@@ -160,8 +169,11 @@ def refresh_channels(ids, channels, manual, state):
             if cid not in channels and not m.get("include") and not is_vtuber(title, desc):
                 state.setdefault("rejected", []).append(cid)
                 continue
-            if m.get("exclude"):
-                channels.pop(cid, None); continue
+            ja = is_japanese(title, desc, sn.get("country", ""))
+            if m.get("exclude") or (CFG["japan_only"] and not ja and not m.get("include")):
+                channels.pop(cid, None)
+                state.setdefault("rejected", []).append(cid)
+                continue
             old = channels.get(cid, {})
             channels[cid] = {
                 "name": title,
@@ -172,6 +184,7 @@ def refresh_channels(ids, channels, manual, state):
                 "uploads": it["contentDetails"]["relatedPlaylists"]["uploads"],
                 "gender": m.get("gender") or guess_gender(desc + title),
                 "agency": m.get("agency", ""),
+                "ja": ja,
                 "refreshed": iso(NOW),
                 "checked": old.get("checked", ""),
                 "active": old.get("active", 1.0),
@@ -230,6 +243,11 @@ def fetch_videos(ids, videos, channels):
             if re.search(r"切り抜き|切抜き|【切り抜|clip", sn.get("title", ""), re.I):
                 videos.pop(it["id"], None)
                 continue
+            secs = duration(it.get("contentDetails", {}).get("duration"))
+            tagtext = sn.get("title", "") + " " + sn.get("description", "")[:300] + " " + " ".join(sn.get("tags", []))
+            if CFG["exclude_shorts"] and typ == "video" and (secs <= 180 or re.search(r"#shorts?\b", tagtext, re.I)):
+                videos.pop(it["id"], None)
+                continue
             text = sn.get("title", "") + " " + " ".join(sn.get("tags", [])[:15])
             th = sn.get("thumbnails", {})
             videos[it["id"]] = {
@@ -243,7 +261,7 @@ def fetch_videos(ids, videos, channels):
                 "views": int(st.get("viewCount", 0) or 0),
                 "viewers": int(live.get("concurrentViewers", 0) or 0),
                 "published": live.get("actualStartTime") or live.get("scheduledStartTime") or sn.get("publishedAt"),
-                "duration": duration(it.get("contentDetails", {}).get("duration")),
+                "duration": secs,
                 "updated": iso(NOW),
             }
         # 削除・非公開になった動画は消す
@@ -279,7 +297,7 @@ def main():
 
         # 古くなったチャンネル情報を更新（登録者数など）
         stale = [c for c, ch in channels.items()
-                 if NOW - parse(ch.get("refreshed")) > timedelta(hours=CFG["channel_refresh_hours"])]
+                 if "ja" not in ch or NOW - parse(ch.get("refreshed")) > timedelta(hours=CFG["channel_refresh_hours"])]
         refresh_channels(stale[:1500], channels, manual, state)
 
         # 残りの予算で新着チェック
@@ -292,6 +310,11 @@ def main():
         fetch_videos(old[:500], videos, channels)
     except QuotaStop:
         print("この回の予算を使い切ったので終了します")
+
+    # 外したチャンネルの動画と、すでに入っているショートを消す
+    for k, v in list(videos.items()):
+        if v["ch"] not in channels or (CFG["exclude_shorts"] and v["type"] == "video" and v.get("duration", 0) <= 180):
+            videos.pop(k)
 
     # 動画のないチャンネル情報は公開データから外す
     used_ch = {v["ch"] for v in videos.values()}
