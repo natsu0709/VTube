@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ぶいつべ</title>
+<meta name="claude:search" content="VTuberのYouTube動画やライブ配信を探せる検索アプリの完成イメージです。フリーワード、ジャンル、性別、所属、登録者数、デビュー時期、同時視聴者数で絞り込み、新人VTuberの特集から無名の配信者も発掘できます。サムネイル一覧から選ぶとYouTubeで動画が開きます。チャンネル追加のリクエストや情報の報告もできます。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121016);--ink:light-dark(#1a1620,#f4eff7);--sub:light-dark(#6b6274,#a99fb3);--chip:light-dark(#f2edf5,#25202c);--line:light-dark(#e6dfeb,#2e2836);--acc:#ff3d8b;--acc2:light-dark(#ffe3ef,#3a1a2a);--card:light-dark(#fff,#1a1620);--live:#e8193c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1400px;margin:auto;padding-inline:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:10px;padding-block:10px}
+.logo{display:flex;align-items:center;gap:6px;font-weight:800;font-size:22px;white-space:nowrap;letter-spacing:-.5px}
+.logo i{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--acc);color:#fff;font-style:normal;font-size:16px}
+.search{flex:1;display:flex;border:1.5px solid var(--line);border-radius:40px;overflow:hidden;background:var(--card)}
+.search input{flex:1;border:0;background:none;padding:10px 16px;font-size:16px;outline:none}
+.search:focus-within{border-color:var(--acc)}
+.search button{border:0;background:var(--chip);padding:0 16px;cursor:pointer;min-height:44px}
+.pill{border:0;background:var(--chip);border-radius:40px;padding:0 14px;min-height:44px;cursor:pointer;font-weight:700;white-space:nowrap;position:relative}
+.pill b{position:absolute;top:-4px;right:-4px;background:var(--acc);color:#fff;border-radius:20px;font-size:11px;min-width:18px;height:18px;display:none;place-items:center;padding:0 4px}
+.pill.on b{display:grid}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+.chips button{flex:none;border:0;background:var(--chip);border-radius:10px;padding:7px 14px;cursor:pointer;font-weight:700;font-size:14px;min-height:36px}
+.chips button.on{background:var(--ink);color:var(--bg)}
+.chips button.dig{background:var(--acc2);color:var(--acc)}
+.chips button.dig.on{background:var(--acc);color:#fff}
+@media(max-width:560px){.logo span{display:none}#reqbtn{display:none}}
+</style>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="#"><i>V</i><span>ぶいつべ</span></a>
+    <form class="search" id="sf"><input id="q" type="search" placeholder="VTuber・動画・配信を検索" aria-label="フリーワード検索"><button aria-label="検索">検索</button></form>
+    <button class="pill" id="fb" aria-expanded="false" aria-controls="panel">絞り込み<b id="fc">0</b></button>
+    <button class="pill" id="reqbtn" type="button">チャンネル追加</button>
+  </div>
+  <div class="wrap chips" id="chips"></div>
+</header>
+
+<style>
+#panel{display:none;border-bottom:1px solid var(--line);background:var(--acc2)}
+#panel.open{display:block}
+#panel .wrap{padding-block:14px 18px}
+.grid-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px 16px}
+label.f{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}
+label.f select,label.f input,label.f textarea{font-size:16px;padding:9px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);min-height:44px}
+.acts{display:flex;gap:10px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap}
+.acts button{border:0;border-radius:40px;padding:0 18px;min-height:44px;cursor:pointer;font-weight:700;background:var(--card)}
+.acts .main{background:var(--acc);color:#fff}
+</style>
+<section id="panel" aria-label="絞り込み条件"><div class="wrap">
+  <div class="grid-f">
+    <label class="f">種類<select id="ty"><option value="">すべて</option><option value="live">ライブ配信中</option><option value="upcoming">配信予定</option><option value="video">動画</option><option value="archive">配信アーカイブ</option></select></label>
+    <label class="f">性別（キャラ設定）<select id="ge"><option value="">指定なし</option><option>女性</option><option>男性</option><option>未設定</option></select></label>
+    <label class="f">所属<select id="ag"><option value="">指定なし</option><option value="corp">事務所所属</option><option value="indie">個人勢</option></select></label>
+    <label class="f">登録者数<select id="su"><option value="">指定なし</option><option value="0-1000">1,000人以下</option><option value="1000-10000">1,000〜1万人</option><option value="10000-100000">1万〜10万人</option><option value="100000-500000">10万〜50万人</option><option value="500000-1e10">50万人以上</option></select></label>
+    <label class="f">デビュー時期<select id="de"><option value="">指定なし</option><option value="30">1か月以内</option><option value="90">3か月以内</option><option value="365">1年以内</option></select></label>
+    <label class="f">同時視聴者数（ライブ）<select id="vw"><option value="0">指定なし</option><option value="10">10人以上</option><option value="100">100人以上</option><option value="1000">1,000人以上</option><option value="10000">1万人以上</option></select></label>
+    <label class="f">並び替え<select id="so"><option value="new">投稿・開始日時</option><option value="viewers">同時視聴者数</option><option value="views">再生数</option><option value="subs">登録者数</option><option value="debut">デビュー日</option></select></label>
+    <label class="f">順番<select id="od"><option value="desc">降順（多い・新しい順）</option><option value="asc">昇順（少ない・古い順）</option></select></label>
+  </div>
+  <div class="acts"><button id="reset" type="button">リセット</button><button id="close" class="main" type="button">結果を見る</button></div>
+</div></section>
+
+<style>
+#feature{padding-block:18px 6px}
+#feature h2{font-size:clamp(22px,4vw,30px);line-height:1.1;margin:0 0 4px}
+#feature p.lead{margin:0 0 12px;color:var(--sub);font-size:14px}
+.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.pick{flex:0 0 min(78%,260px);scroll-snap-align:start;background:var(--acc2);border-radius:16px;padding:14px;display:grid;gap:8px;align-content:start}
+.pick .top{display:flex;gap:10px;align-items:center}
+.pick .nm{font-weight:800;line-height:1.2}
+.pick .sm{font-size:12px;color:var(--sub)}
+.pick .cm{font-size:14px;line-height:1.5}
+.pick button{justify-self:start;border:0;background:var(--acc);color:#fff;border-radius:30px;padding:6px 14px;font-weight:700;cursor:pointer;min-height:36px}
+</style>
+<section id="feature" class="wrap" aria-label="特集">
+  <h2>今週デビューした新人VTuber</h2>
+  <p class="lead">運営がピックアップした、デビュー1か月以内の子たち。気になったら配信をのぞいてみてね。</p>
+  <div class="rail" id="rail"></div>
+</section>
+
+<style>
+main{padding-block:14px 40px}
+.info{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px;color:var(--sub);font-size:13px}
+.info strong{color:var(--ink);font-size:15px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:22px 16px}
+.th{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;display:flex;align-items:flex-end;padding:10px 12px;color:#fff;background:var(--chip)}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.th svg{position:absolute;right:6%;bottom:0;height:88%}
+.th .gt{position:relative;font-weight:800;font-size:clamp(20px,5vw,26px);line-height:1.05;text-shadow:0 2px 0 rgba(0,0,0,.35);max-width:62%}
+.badge{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.8);color:#fff;font-size:12px;font-weight:700;padding:1px 6px;border-radius:5px}
+.badge.live{background:var(--live);left:8px;right:auto;top:8px;bottom:auto}
+.badge.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-right:5px;vertical-align:1px}
+.badge.up{left:8px;right:auto;top:8px;bottom:auto;background:#3b4cff}
+.row{display:flex;gap:10px;padding-top:10px}
+.av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.body{flex:1}
+.tt{font-weight:700;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mt{color:var(--sub);font-size:13px;line-height:1.45;margin-top:2px}
+.mt .lv{color:var(--live);font-weight:700}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.tags span{font-size:11px;background:var(--chip);border-radius:6px;padding:1px 7px;color:var(--sub)}
+.tags .new{background:var(--acc2);color:var(--acc);font-weight:700}
+.more{flex:none;align-self:start;border:0;background:none;width:32px;height:32px;border-radius:50%;cursor:pointer;color:var(--sub);font-size:18px;line-height:1}
+.more:hover{background:var(--chip)}
+.card a:hover .tt{color:var(--acc)}
+.empty{grid-column:1/-1;text-align:center;padding:60px 10px;color:var(--sub)}
+#morebtn{display:none;margin:26px auto 0;border:0;background:var(--chip);border-radius:40px;padding:0 24px;min-height:44px;font-weight:700;cursor:pointer}
+</style>
+<main class="wrap">
+  <div class="info"><span><strong id="cnt">0件</strong>　<span id="cond"></span></span><span id="src"></span></div>
+  <div id="list"></div>
+  <button id="morebtn" type="button">もっと見る</button>
+</main>
+
+<style>
+dialog{border:0;border-radius:18px;padding:0;width:min(92vw,460px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(20,10,30,.45)}
+dialog form{padding:20px;display:grid;gap:12px}
+dialog h3{margin:0;font-size:20px}
+dialog p{margin:0;font-size:14px;color:var(--sub)}
+.done{background:var(--acc2);border-radius:12px;padding:12px;font-size:14px;display:none}
+.done.show{display:block}
+</style>
+<dialog id="dlg">
+  <form id="dform" method="dialog">
+    <h3 id="dtitle">チャンネル追加のリクエスト</h3>
+    <p id="ddesc">ぶいつべに載っていないVTuberさんを教えてね。運営が確認してから追加します。ご本人からのリクエストも歓迎です。</p>
+    <label class="f" id="lurl">チャンネルのURL<input id="rurl" type="url" placeholder="https://www.youtube.com/@..." required></label>
+    <label class="f" id="lkind" hidden>報告の内容<select id="rkind"><option>性別の設定がちがう</option><option>事務所・所属がちがう</option><option>VTuberのチャンネルではない（切り抜きなど）</option><option>本人から掲載をやめてほしい</option><option>その他</option></select></label>
+    <label class="f">ひとこと（任意）<textarea id="rnote" rows="3" placeholder="例：個人勢の女性VTuberさんです"></textarea></label>
+    <div class="done" id="done" role="status"></div>
+    <div class="acts"><button type="button" id="dcancel">閉じる</button><button class="main" id="dsend">送る</button></div>
+  </form>
+</dialog>
+
+<style>
+footer{border-top:1px solid var(--line);background:var(--chip);font-size:13px;color:var(--sub)}
+footer .wrap{padding-block:22px 30px;display:grid;gap:12px}
+.yt{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:700}
+.yt span{display:inline-grid;place-items:center;height:22px;padding:0 8px;border:1.5px dashed var(--sub);border-radius:6px;font-size:11px;color:var(--sub);font-weight:500}
+footer nav{display:flex;flex-wrap:wrap;gap:6px 18px}
+footer nav a,footer summary{color:var(--ink);text-decoration:underline;cursor:pointer}
+footer details{background:var(--card);border-radius:12px;padding:10px 14px}
+footer details[open]{padding-bottom:14px}
+footer details p,footer details li{line-height:1.7}
+</style>
+<footer>
+  <div class="wrap">
+    <div class="yt">動画・チャンネル情報の提供元：YouTube <span>ここに公式ロゴ</span></div>
+    <p style="margin:0">ぶいつべは YouTube API サービスを利用した非公式の検索サービスで、YouTube・Google とは関係ありません。動画の再生はYouTubeで行われます。</p>
+    <nav>
+      <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube利用規約</a>
+      <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Googleプライバシーポリシー</a>
+      <a href="#" id="reqlink">チャンネル追加のリクエスト</a>
+    </nav>
+    <details id="terms"><summary>ぶいつべ利用規約（下書き）</summary>
+      <ol>
+        <li>ぶいつべを使うことで、<a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube利用規約</a>にも同意したものとみなされます。</li>
+        <li>表示している動画・チャンネル情報はYouTube API サービスから取得したもので、権利はそれぞれの投稿者・YouTubeにあります。</li>
+        <li>性別・所属は、ご本人がプロフィールなどで公開している「キャラクターとしての設定」をもとにしています。まちがいは報告ボタンから教えてください。</li>
+        <li>掲載をやめてほしいご本人からの連絡には、確認のうえ対応します。</li>
+      </ol>
+    </details>
+    <details id="privacy"><summary>プライバシーポリシー（下書き）</summary>
+      <p>ぶいつべはYouTube API サービスを利用しています。YouTubeでのデータの扱いは<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Googleプライバシーポリシー</a>をご覧ください。ぶいつべはログインを必要とせず、利用者のYouTubeアカウントの情報は取得しません。検索条件はこの端末のブラウザにだけ保存されます。動画の統計情報は最長30日で更新または削除します。お問い合わせは、報告フォームまたは運営の連絡先までどうぞ。</p>
+    </details>
+    <p style="margin:0" id="upd"></p>
+  </div>
+</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const NOW=Date.now(),DAY=864e5;
+const COL=["#ff3d8b","#7a5cff","#16a6ff","#ff8a1f","#1fbf8f","#e8193c","#ffb800","#3b4cff","#c13dff","#00b3a4"];
+const GENRES=["APEX","VALORANT","マイクラ","スト6","ポケモン","モンハン","ホラー","歌枠","ASMR","雑談"];
+let DATA={channels:{},videos:[]},SAMPLE=true;
+
+// ---------- サンプルデータ（本番では data/videos.json を読み込む） ----------
+function sample(){
+  let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647,pick=a=>a[Math.floor(r()*a.length)];
+  const NAMES=[["星宮ルナ","女性","Vstar"],["猫羽みけ","女性",""],["黒崎ノア","男性","Vstar"],["雪代しずく","女性","ぷりずむ!"],["天音ひより","女性","ぷりずむ!"],["鬼灯レン","男性",""],["水無月そら","女性","星屑プロ"],["狐火こん","未設定",""],["白銀リオ","男性","星屑プロ"],["桜庭もも","女性","Vstar"],["夜凪カイ","男性",""],["綿雲ぷに","女性",""],["朱雀アカネ","女性","星屑プロ"],["氷室セツナ","男性","ぷりずむ!"],["たぬきの茶々","女性",""],["月詠ミコト","女性","Vstar"],["蒼井ハル","男性",""],["兎月ぴょこ","女性","ぷりずむ!"],["獅子堂レオ","男性","Vstar"],["深海ルル","女性",""],["小鳥遊ぴぴ","女性",""],["灯火ゆらり","未設定",""],["石動ガロ","男性",""],["あめのもり雫","女性",""]];
+  const SUB={APEX:["ランク","カジュアル","大会練習"],VALORANT:["フルパ","ランク","ソロ"],マイクラ:["建築","ハードコア","エンドラ討伐"],スト6:["ランクマ","ラウンジ","キャラ練"],ポケモン:["色違い厳選","ランクバトル","初見"],モンハン:["装備集め","参加型","ソロ縛り"],ホラー:["初見プレイ","絶叫","完全クリア"],歌枠:["アニソン","ボカロ","リクエスト"],ASMR:["囁き","耳かき","寝落ち"],雑談:["朝活","お悩み相談","まったり"]};
+  const channels={};
+  NAMES.forEach(([n,g,a],i)=>{const fresh=i>=19;channels["c"+i]={name:n,gender:g,agency:a,icon:"",color:COL[i%COL.length],
+    subs:fresh?Math.round(80+r()*900):Math.round(800*Math.pow(1500,r())),created:new Date(NOW-(fresh?r()*25:40+r()*1500)*DAY).toISOString()}});
+  const ids=Object.keys(channels),videos=[];
+  for(let i=0;i<96;i++){
+    const cid=i<10?ids[19+i%5]:pick(ids),c=channels[cid],gn=pick(GENRES),sub=pick(SUB[gn]),x=r();
+    const type=x<.25?"live":x<.33?"upcoming":x<.6?"archive":"video";
+    const title=type==="video"?`【${gn}】${sub}してみたら大変なことに…！`:type==="upcoming"?`【${gn}】今夜は${sub}！待機所【${c.name}】`:`【${gn}】${sub}${pick(["！初見さん歓迎","するぞ〜！","耐久","＃"+(1+Math.floor(r()*40))])}【${c.name}】`;
+    const mins=type==="live"?r()*180:type==="upcoming"?-(30+r()*600):r()*27*1440;
+    videos.push({id:"sample"+i,ch:cid,title,thumb:"",type,genres:[gn],tags:[sub],
+      viewers:type==="live"?Math.max(3,Math.round(c.subs*(0.004+r()*0.05))):0,
+      views:type==="live"||type==="upcoming"?0:Math.round(c.subs*(0.05+r()*1.2)),
+      published:new Date(NOW-mins*6e4).toISOString(),
+      duration:type==="video"?Math.round(180+r()*900):Math.round(3600+r()*14400)});
+  }
+  return {updated:new Date(NOW).toISOString(),channels,videos,
+    picks:{c19:"FPSの立ち回りがとにかく丁寧。毎朝7時の朝活配信が癒やし。",c20:"ちいさな鳥の女の子。歌枠の高音がのびやかで、初配信から歌リクエストが大人気。",c21:"ゆらゆら灯る炎の精。怖がりなのにホラーゲームに挑み続ける根性に注目。",c22:"低音ボイスの石像系VTuber。スト6のキャラ練を淡々と続ける職人配信。",c23:"雨の日生まれ。ASMRと雑談の空気感がやわらかくて、作業用にぴったり。"}};
+}
+
+// ---------- 表示用の小道具 ----------
+const man=n=>n>=1e4?(n/1e4).toFixed(n>=1e5?0:1).replace(/\.0$/,"")+"万":n.toLocaleString("ja-JP");
+const ago=t=>{const m=Math.round((NOW-t)/6e4);return m<1?"たった今":m<60?`${m}分前`:m<1440?`${Math.floor(m/60)}時間前`:m<43200?`${Math.floor(m/1440)}日前`:`${Math.floor(m/43200)}か月前`};
+const until=t=>{const m=Math.round((t-NOW)/6e4);return m<60?`${m}分後`:`${Math.floor(m/60)}時間後`};
+const dur=x=>{const h=Math.floor(x/3600),m=Math.floor(x%3600/60),s=String(x%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${s}`:`${m}:${s}`};
+const colorOf=id=>COL[[...id].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
+const face=c=>`<svg viewBox="0 0 100 110" aria-hidden="true"><circle cx="50" cy="45" r="34" fill="#fff" opacity=".95"/><path d="M16 40 Q50 -5 84 40 Q70 22 50 24 Q30 22 16 40Z" fill="${c}"/><circle cx="38" cy="50" r="5" fill="#1a1620"/><circle cx="62" cy="50" r="5" fill="#1a1620"/><path d="M42 62 Q50 69 58 62" stroke="#1a1620" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M10 110 Q50 70 90 110Z" fill="${c}"/></svg>`;
+const avatar=(c,id)=>c.icon?`<div class="av"><img src="${esc(c.icon)}" alt="" loading="lazy"></div>`:`<div class="av" style="background:${c.color||colorOf(id)}">${esc((c.name||"?")[0])}</div>`;
+const watchUrl=v=>SAMPLE?"https://www.youtube.com/results?search_query="+encodeURIComponent(v.title):"https://www.youtube.com/watch?v="+encodeURIComponent(v.id);
+const chUrl=id=>SAMPLE?"https://www.youtube.com/results?search_query="+encodeURIComponent(DATA.channels[id]?.name||""):"https://www.youtube.com/channel/"+encodeURIComponent(id);
+const isNew=c=>NOW-Date.parse(c.created)<30*DAY;
+
+// ---------- チップ ----------
+const CHIPS=[["","すべて"],["live","ライブ中"],["upcoming","配信予定"],["new","新人（1か月以内）","dig"],["small","登録者1,000人以下","dig"],...GENRES.map(g=>["g:"+g,g])];
+let chip="",shown=36;
+$("chips").innerHTML=CHIPS.map(([k,l,c],i)=>`<button type="button" data-k="${esc(k)}" class="${c||""} ${i?"":"on"}">${esc(l)}</button>`).join("");
+
+// ---------- 検索・絞り込み ----------
+const F=["ty","ge","ag","su","de","vw","so","od"];
+function results(){
+  const q=$("q").value.trim().toLowerCase(),ty=$("ty").value,ge=$("ge").value,ag=$("ag").value,su=$("su").value,de=+$("de").value,vw=+$("vw").value,so=$("so").value;
+  const [lo,hi]=su?su.split("-").map(Number):[0,Infinity];
+  const words=q.split(/\s+/).filter(Boolean);
+  const res=DATA.videos.filter(v=>{
+    const c=DATA.channels[v.ch];if(!c)return false;
+    const hay=(v.title+" "+c.name+" "+(v.tags||[]).join(" ")+" "+(v.genres||[]).join(" ")+" "+(c.agency||"")).toLowerCase();
+    return words.every(w=>hay.includes(w))&&(!ty||v.type===ty)&&(!ge||c.gender===ge)&&
+      (!ag||(ag==="corp"?!!c.agency:!c.agency))&&c.subs>=lo&&c.subs<hi&&
+      (!de||NOW-Date.parse(c.created)<de*DAY)&&(!vw||(v.type==="live"&&v.viewers>=vw))&&
+      (!chip||(chip==="live"||chip==="upcoming"?v.type===chip:chip==="new"?isNew(c):chip==="small"?c.subs<=1000:(v.genres||[]).includes(chip.slice(2))));
+  });
+  const key={new:v=>v.type==="upcoming"?NOW-36e5-(Date.parse(v.published)-NOW)/100:Date.parse(v.published),viewers:v=>v.viewers,views:v=>v.views,subs:v=>DATA.channels[v.ch].subs,debut:v=>Date.parse(DATA.channels[v.ch].created)}[so];
+  const dir=$("od").value==="asc"?-1:1;
+  return res.sort((a,b)=>dir*(key(b)-key(a)));
+}
+function card(v){
+  const c=DATA.channels[v.ch],col=c.color||colorOf(v.ch);
+  const badge=v.type==="live"?`<span class="badge live">LIVE</span>`:v.type==="upcoming"?`<span class="badge up">配信予定</span>`:`<span class="badge">${dur(v.duration)}</span>`;
+  const meta=v.type==="live"?`<span class="lv">${v.viewers.toLocaleString("ja-JP")}人が視聴中</span>・${ago(Date.parse(v.published))}に開始`:v.type==="upcoming"?`${until(Date.parse(v.published))}に開始予定`:`${man(v.views)}回視聴・${ago(Date.parse(v.published))}`;
+  const thumb=v.thumb?`<img src="${esc(v.thumb)}" alt="" loading="lazy">`:`<span style="position:absolute;inset:0;background:linear-gradient(135deg,${col},${COL[(COL.indexOf(col)+3)%COL.length]})"></span>${face(col)}<div class="gt">${esc((v.genres||[""])[0])}<br>${esc((v.tags||[""])[0])}</div>`;
+  return `<article class="card">
+    <a href="${watchUrl(v)}" target="_blank" rel="noopener"><div class="th">${thumb}${badge}</div></a>
+    <div class="row"><a href="${chUrl(v.ch)}" target="_blank" rel="noopener" aria-label="${esc(c.name)}のチャンネル">${avatar(c,v.ch)}</a><div class="body">
+      <a href="${watchUrl(v)}" target="_blank" rel="noopener"><div class="tt">${esc(v.title)}</div></a>
+      <div class="mt">${esc(c.name)}・登録者${c.hidden_subs?"非公開":man(c.subs)+"人"}<br>${meta}</div>
+      <div class="tags">${isNew(c)?`<span class="new">新人</span>`:""}<span>${esc(c.gender||"未設定")}</span><span>${esc(c.agency||"個人勢")}</span></div>
+    </div><button class="more" type="button" data-report="${esc(v.id)}" aria-label="この動画の情報を報告">⋮</button></div>
+  </article>`;
+}
+function draw(keep){
+  if(!keep)shown=36;
+  const res=results();
+  const n=F.slice(0,6).filter(id=>$(id).value&&$(id).value!=="0").length;
+  $("fc").textContent=n;$("fb").classList.toggle("on",n>0);
+  $("cnt").textContent=res.length.toLocaleString("ja-JP")+"件";
+  const lab=CHIPS.find(c=>c[0]===chip)?.[1];
+  $("cond").textContent=[$("q").value.trim()&&`「${$("q").value.trim()}」`,chip&&lab,...F.slice(0,6).map(id=>{const e=$(id);return e.value&&e.value!=="0"?e.options[e.selectedIndex].text:""})].filter(Boolean).join("・");
+  $("list").innerHTML=res.length?res.slice(0,shown).map(card).join(""):`<div class="empty">条件に合う動画が見つかりませんでした。<br>絞り込みをゆるめてみてね</div>`;
+  $("morebtn").style.display=res.length>shown?"block":"none";
+  $("feature").hidden=!!($("q").value.trim()||chip||n);
+}
+function drawPicks(){
+  const ids=Object.keys(DATA.channels).filter(id=>isNew(DATA.channels[id])).sort((a,b)=>DATA.channels[a].subs-DATA.channels[b].subs).slice(0,8);
+  $("rail").innerHTML=ids.map(id=>{const c=DATA.channels[id];return `<div class="pick"><div class="top">${avatar(c,id)}<div><div class="nm">${esc(c.name)}</div><div class="sm">登録者${man(c.subs)}人・${ago(Date.parse(c.created))}にデビュー</div></div></div>
+    <div class="cm">${esc(DATA.picks?.[id]||"デビューしたての新人さん。最初のファンになれるかも？")}</div>
+    <button type="button" data-ch="${esc(c.name)}">配信を見てみる</button></div>`}).join("");
+  $("feature").style.display=ids.length?"":"none";
+}
+
+// ---------- リクエスト・報告フォーム（試作版は送信しない） ----------
+function openForm(report){
+  const v=report&&DATA.videos.find(x=>x.id===report);
+  $("dtitle").textContent=v?"情報のまちがいを報告":"チャンネル追加のリクエスト";
+  $("ddesc").textContent=v?`「${DATA.channels[v.ch].name}」さんの情報について教えてね。運営が確認してから直します。`:"ぶいつべに載っていないVTuberさんを教えてね。運営が確認してから追加します。ご本人からのリクエストも歓迎です。";
+  $("lurl").hidden=!!v;$("rurl").required=!v;$("lkind").hidden=!v;
+  $("done").className="done";$("dsend").hidden=false;
+  $("dform").reset();$("dlg").dataset.report=report||"";$("dlg").showModal();
+}
+$("dform").addEventListener("submit",e=>{
+  e.preventDefault();
+  if(!$("lurl").hidden&&!$("rurl").checkValidity()){$("rurl").reportValidity();return}
+  $("done").textContent="ありがとう！内容は受け取れる形になってるけど、これは試作版なので、実際にはどこにも送られていません。本番ではここからGoogleフォームやFirebaseに保存する予定です。";
+  $("done").className="done show";$("dsend").hidden=true;
+});
+$("dcancel").addEventListener("click",()=>$("dlg").close());
+$("reqbtn").addEventListener("click",()=>openForm());
+$("reqlink").addEventListener("click",e=>{e.preventDefault();openForm()});
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-report]");if(b)openForm(b.dataset.report)});
+$("rail").addEventListener("click",e=>{const b=e.target.closest("[data-ch]");if(!b)return;$("q").value=b.dataset.ch;chip="";[...$("chips").children].forEach((x,i)=>x.classList.toggle("on",!i));draw();scrollTo({top:0})});
+
+// ---------- 操作 ----------
+$("sf").addEventListener("submit",e=>{e.preventDefault();draw()});
+$("q").addEventListener("input",()=>draw());
+F.forEach(id=>$(id).addEventListener("change",()=>{save();draw()}));
+$("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;chip=b.dataset.k;[...$("chips").children].forEach(x=>x.classList.toggle("on",x===b));draw()});
+const toggle=o=>{$("panel").classList.toggle("open",o);$("fb").setAttribute("aria-expanded",o)};
+$("fb").addEventListener("click",()=>toggle(!$("panel").classList.contains("open")));
+$("close").addEventListener("click",()=>toggle(false));
+$("reset").addEventListener("click",()=>{F.forEach(id=>$(id).selectedIndex=0);save();draw()});
+$("morebtn").addEventListener("click",()=>{shown+=36;draw(true)});
+function save(){try{localStorage.setItem("buitsube-filters",JSON.stringify(Object.fromEntries(F.map(id=>[id,$(id).value]))))}catch(e){}}
+try{const s=JSON.parse(localStorage.getItem("buitsube-filters")||"{}");F.forEach(id=>{if(s[id]!=null)$(id).value=s[id]})}catch(e){}
+addEventListener("claude:export",e=>e.detail.setRows("#list",results().map(v=>({タイトル:v.title,チャンネル:DATA.channels[v.ch].name,種類:v.type,ジャンル:(v.genres||[]).join("・"),URL:watchUrl(v)}))));
+
+// ---------- データ読み込み：本物があれば本物、なければサンプル ----------
+function start(d,isSample){
+  DATA=d;SAMPLE=isSample;
+  $("src").textContent=isSample?"サンプルデータ（架空のVTuber）で表示しています":"";
+  $("upd").textContent=`データ更新：${new Date(d.updated).toLocaleString("ja-JP")}`+(isSample?"（サンプル）":"");
+  drawPicks();draw();
+}
+fetch("data/videos.json").then(r=>r.ok?r.json():Promise.reject()).then(d=>d.videos?.length?start(d,false):start(sample(),true)).catch(()=>start(sample(),true));
+}
+</script>
+</body>
+</html>
