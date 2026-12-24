@@ -1,6 +1,8 @@
-# ぶいつべ（仮）
+# ぶいつべ（VTube）
 
 VTuberのYouTube動画・ライブ配信を細かく検索できるWebアプリです。
+
+公開URL: https://natsu0709.github.io/VTube/
 GitHub Pages で画面を公開し、GitHub Actions が1時間ごとにYouTube Data APIからデータを集めます。
 
 ## 中身
